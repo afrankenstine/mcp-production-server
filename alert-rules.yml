@@ -1,0 +1,55 @@
+groups:
+  - name: mcp-alerts
+    interval: 30s
+    rules:
+      
+      # High error rate
+      - alert: HighToolErrorRate
+        expr: |
+          (
+            sum(rate(mcp_tool_errors_total[5m])) by (tool_name)
+            /
+            sum(rate(mcp_tool_calls_total[5m])) by (tool_name)
+          ) > 0.05
+        for: 5m
+        severity: critical
+        annotations:
+          summary: "Tool {{ $labels.tool_name }} has high error rate"
+          
+      # Tool timeout
+      - alert: ToolTimeout
+        expr: rate(mcp_timeouts_total[5m]) > 0
+        for: 1m
+        severity: warning
+        annotations:
+          summary: "Tool {{ $labels.tool_name }} is timing out"
+      
+      # Slow tool
+      - alert: SlowTool
+        expr: |
+          histogram_quantile(0.95, rate(mcp_tool_call_duration_seconds_bucket[5m])) > 2.0
+        for: 5m
+        severity: warning
+        annotations:
+          summary: "Tool {{ $labels.tool_name }} p95 latency > 2s"
+      
+      # Cache miss rate
+      - alert: HighCacheMissRate
+        expr: |
+          (
+            sum(rate(mcp_cache_misses_total[5m]))
+            /
+            (sum(rate(mcp_cache_hits_total[5m])) + sum(rate(mcp_cache_misses_total[5m])))
+          ) > 0.8
+        for: 10m
+        severity: warning
+        annotations:
+          summary: "Cache miss rate > 80%"
+      
+      # Database connection issues
+      - alert: DatabaseConnectionPoolAlmostFull
+        expr: mcp_db_connections_active > 18  # Out of 20
+        for: 5m
+        severity: critical
+        annotations:
+          summary: "Database connection pool almost full"
